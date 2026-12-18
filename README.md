@@ -4,7 +4,7 @@ A local film editor and render engine for the long YouTube films made in this pr
 
 **The rule: never redo work that hasn't changed.** Every shot of a film is rendered once and stored under a label that says exactly what it shows. A change renders only the shots it touches. Sound is mixed on the laptop with no picture render. The film is joined without re-encoding.
 
-This is a work in progress. The build plan is in [PLAN.md](PLAN.md).
+The build plan it was made from is in [PLAN.md](PLAN.md).
 
 ## Commands
 
@@ -58,6 +58,48 @@ A film is a small file in `films/` that points at the film's own folder (shot li
 | One word, changed and rendered from the editor | 1 | 53 s | about $0.001 |
 
 Joins are frame-exact: a direct render of 300 frames across 6 cuts matches the joined pieces at every frame (full-size PSNR 41.5 dB or more, which is encoder noise only).
+
+## Fixing a film when someone asks in chat
+
+1. Find the shot: `bin/studio where jestermaxxing 3:20` says the part, the shot and the file to edit (`tools/video/parts/partN.ts` in the film's folder).
+2. Change only that value in the shot list (or do it in the editor). Leave the voice, the script and the meaning of shots alone.
+3. `bin/studio film jestermaxxing --part N` renders only the changed shots, remixes the sound if it changed, joins `out/jestermaxxing-studio-part-N.mp4` and runs the checks. Look at the checks and at the changed shot.
+4. For the whole film: `bin/studio film jestermaxxing` (writes `out/jestermaxxing-studio.mp4` and its chapters), then `bin/studio description jestermaxxing`.
+
+Never re-render a whole film to fix one thing, and never delete the owner's films in `out/` (only the studio's own `jestermaxxing-studio*` files are replaced).
+
+## Starting a new film
+
+A film needs, in its own folder:
+- shot designs: one file exporting a map of React components by name (Jestermaxxing: `SHOTS` in `src/shots.tsx`), a look wrapper (`Look`) and a font loader;
+- shot lists `parts/partN.ts`, each exporting `part = { scenes: [{ id, shots: [{ shot, at, text, cues, clip, img, sfx }] }], music: [...] }`;
+- a timeline builder that turns a shot list into frames (`render/part-N.json`), and a sound mixer (`render/part-N.wav`).
+
+Copy `films/jestermaxxing.json` to `films/<name>.json`, change the paths, run `bin/studio plan <name>` to see the pieces, then `bin/studio edit <name>`.
+
+## What things cost
+
+| Work | Cloud cost | Time |
+|---|---|---|
+| A word, a picture or a cut in one shot | about $0.001 | under 1 min |
+| Sound only (music level, sound effect) | $0 | about 10 s |
+| Undo | $0 | under 10 s |
+| A whole part from scratch (1 min of film) | about $0.02 | about 2 min |
+| The whole film from scratch (10.5 min) | about $0.25 (estimate from part 1) | about 15 min + downloading about 2 GB once |
+| Checks after a render | $0 (laptop) | about 30 s a part |
+| Adding a clip from a link | $0 (VPS) | about 30 s |
+
+`bin/studio spent` shows what the studio has spent. The Modal limit is shared with ClipCrew and is never raised.
+
+## The VPS
+
+- **Used for:** "Add a clip from a link". The film's own helper (`tools/video/scripts/vps_up.sh`, one container called `jester-help`, its own folder) cuts just the piece of footage needed, so a whole old film is never downloaded to the laptop. It starts when needed and removes itself after 5 hours; `vps_up.sh down` removes it sooner. ClipCrew's containers and files are never touched.
+- **Not built:** a lasting footage library on the VPS (the sources stay on archive.org and Commons; only pieces are cut) and an overnight full render on the VPS (Modal does a whole film for about $0.25, so it isn't worth it now).
+
+## Later ideas
+
+- Upload to YouTube from the VPS (it needs the owner's YouTube account connected first).
+- YouTube links in "Add a clip from a link" (the VPS helper has no YouTube downloader).
 
 ## Set-up (once)
 
