@@ -1,0 +1,26 @@
+{
+  "name": "youtube-automation-studio",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Local film editor and render engine: renders only the shots that changed.",
+  "bin": { "studio": "bin/studio" },
+  "scripts": {
+    "check": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.250",
+    "@remotion/player": "4.0.250",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.250"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "esbuild": "0.24.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

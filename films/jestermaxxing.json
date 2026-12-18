@@ -1,0 +1,66 @@
+{
+  "name": "jestermaxxing",
+  "title": "Jestermaxxing (ThoughtPod style)",
+  "root": "../productions/jester-maxxing/thoughtpod-style",
+  "out": "../productions/jester-maxxing/out",
+  "outName": "jestermaxxing-studio",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "parts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "src": "tools/video/src",
+  "designs": {
+    "file": "shots.tsx",
+    "export": "SHOTS"
+  },
+  "look": {
+    "file": "Part.tsx",
+    "export": "Look"
+  },
+  "fonts": {
+    "file": "fonts.ts",
+    "export": "loadFonts"
+  },
+  "always": [
+    "assets/images/grain.png",
+    "assets/fonts"
+  ],
+  "shotList": "tools/video/parts/part{n}.ts",
+  "timeline": {
+    "builder": "tools/video/scripts/build.ts",
+    "out": "render/part-{n}.json"
+  },
+  "sound": {
+    "cwd": "tools/video",
+    "mix": [
+      "uv",
+      "run",
+      "-q",
+      "--with",
+      "numpy",
+      "python",
+      "scripts/mix_audio.py",
+      "{root}",
+      "part-{n}"
+    ],
+    "out": "render/part-{n}.wav"
+  },
+  "checks": {
+    "film": "tools/video/scripts/film_check.py",
+    "description": "tools/video/scripts/description.py"
+  },
+  "licences": [
+    "ASSETS.md",
+    "ASSETS.part-{n}.md"
+  ],
+  "heavyLock": "../.tmp/heavy.lock"
+}

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The studio's command. Run "bin/studio help".
+S="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+exec "$S/node_modules/.bin/tsx" "$S/src/cli.ts" "$@"

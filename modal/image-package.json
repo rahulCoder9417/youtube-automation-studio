@@ -1,0 +1,27 @@
+{
+  "name": "jester-maxxing-video",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "render": "MODAL_PROFILE=clipcrew uvx --from modal modal run modal/render_modal.py",
+    "stills": "flock ../../.tmp/heavy.lock tsx scripts/stills.ts",
+    "timeline": "tsx scripts/build.ts",
+    "check": "flock ../../.tmp/heavy.lock tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.250",
+    "@remotion/cli": "4.0.250",
+    "@remotion/media-utils": "4.0.250",
+    "@remotion/renderer": "4.0.250",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.250"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/react": "^18.3.31",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}
