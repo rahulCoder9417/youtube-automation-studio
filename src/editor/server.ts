@@ -13,6 +13,8 @@ import { type Plan, type Timeline, plan } from "../plan.ts";
 import { modal } from "../remote.ts";
 import { partSound } from "../sound.ts";
 import { type Op, describe, patch } from "./patch.ts";
+import { checkFile, run, stills } from "../checks.ts";
+import { type AddRequest, addFromLink, library } from "../footage.ts";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
@@ -80,7 +82,26 @@ export const startEditor = async (film: Film, port: number) => {
   const saveStored = () => fs.writeFileSync(storedFile, JSON.stringify([...stored]));
   let current: Plan = plan(film);
   const written = new Map<number, string>();       // what we wrote last, to tell our own writes from others'
-  let rendering = false;
+  let rendering = false, adding = false;
+  let lastOutput: { url: string; file: string; part: number | null } | null = null;
+  {   // the newest file the studio made for this film, so "Watch the real render" works after a restart
+    const mine = fs.existsSync(film.outDir) ? fs.readdirSync(film.outDir).filter((f) => f.startsWith(film.outName) && f.endsWith(".mp4"))
+      .map((f) => ({ f, t: fs.statSync(path.join(film.outDir, f)).mtimeMs })).sort((a, b) => b.t - a.t) : [];
+    if (mine[0]) lastOutput = { url: `/out/${mine[0].f}`, file: path.join(film.outDir, mine[0].f), part: Number(/-part-(\d+)\.mp4$/.exec(mine[0].f)?.[1]) || null };
+  }
+  const uses = () => {
+    const n = new Map<string, number>();
+    for (const tl of Object.values(current.timelines)) for (const s of tl.shots) for (const f of [...Object.values(s.clip), ...Object.values(s.img)]) n.set(f, (n.get(f) ?? 0) + 1);
+    return n;
+  };
+  const runChecks = async (file: string, changed: { key: string; label: string; frames: number }[]) => {
+    send({ type: "checks", phase: "start", file: path.basename(file) });
+    try {
+      const results = await checkFile(film, file, (line) => send({ type: "checks", phase: "log", line }));
+      const pics = await stills(film, changed);
+      send({ type: "checks", phase: "done", file: path.basename(file), results, stills: pics });
+    } catch (e) { send({ type: "checks", phase: "error", message: (e as Error).message }); }
+  };
 
   // ------------------------------------------------------------------ the page bundle (esbuild, fast)
   const pageDir = tmp("editor-page", "x").replace(/x$/, "");
@@ -141,6 +162,7 @@ export const startEditor = async (film: Film, port: number) => {
     library: {
       clips: listMedia(film, "assets/clips", /\.(mp4|mov|webm)$/i), images: listMedia(film, "assets/images", /\.(jpe?g|png|webp)$/i),
     },
+    lastOutput,
     spent: spent().total, rendering,
   });
   const rebuild = (n: number) => {
@@ -205,13 +227,19 @@ export const startEditor = async (film: Film, port: number) => {
     if (rendering) throw new Error("a render is already running");
     rendering = true;
     const t0 = Date.now();
+    const inScope = parts ? current.parts.filter((p) => parts.includes(p.n)) : current.parts;
+    const changed = inScope.flatMap((p) => p.pieces).filter((pc) => !stored.has(pc.label) && !fs.existsSync(cached(pc.label)))
+      .map((pc) => ({ key: `${pc.key}${pc.of > 1 ? ` (${pc.index + 1}/${pc.of})` : ""}`, label: pc.label, frames: pc.frames }));
     send({ type: "render", phase: "start", parts });
     makeFilm(film, { parts }, (s) => send({ type: "render", phase: "log", line: s }), () => {})
       .then((r) => {
         const scope = parts ? current.parts.filter((p) => parts.includes(p.n)) : current.parts;
         for (const p of scope) for (const pc of p.pieces) stored.add(pc.label);
         saveStored();
-        send({ type: "render", phase: "done", report: { ...r, seconds: (Date.now() - t0) / 1000 }, url: r.file ? `/out/${path.basename(r.file)}` : null });
+        const url = r.file ? `/out/${path.basename(r.file)}` : null;
+        if (r.file && url) lastOutput = { url, file: r.file, part: parts?.length === 1 ? parts[0] : null };
+        send({ type: "render", phase: "done", report: { ...r, seconds: (Date.now() - t0) / 1000 }, url });
+        if (r.file) void runChecks(r.file, changed);
       })
       .catch((e) => send({ type: "render", phase: "error", message: (e as Error).message }))
       .finally(() => { rendering = false; });
@@ -281,6 +309,39 @@ export const startEditor = async (film: Film, port: number) => {
         return json({ ok: true });
       }
       if (p === "/api/state/part") return json(partState(Number(url.searchParams.get("n"))));
+      if (p === "/api/library") {
+        const u = uses();
+        return json(library(film).map((x) => ({ ...x, used: u.get(x.file) ?? 0 })));
+      }
+      if (p.startsWith("/libthumb/")) {
+        const rel = p.slice(10).replace(/\.jpg$/, "");
+        const src = path.resolve(film.root, rel);
+        if (!src.startsWith(film.at("assets") + path.sep) || !MEDIA.test(src) || !fs.existsSync(src)) { res.writeHead(404).end(); return; }
+        const thumb = tmp("libthumbs", `${sha(rel + fs.statSync(src).mtimeMs).slice(0, 20)}.jpg`);
+        if (!fs.existsSync(thumb)) {
+          const clip = /\.(mp4|mov|webm)$/i.test(src);
+          await run("ffmpeg", ["-nostdin", "-v", "error", "-y", ...(clip ? ["-ss", "1"] : []), "-i", src, "-frames:v", "1", "-vf", "scale=240:-2", "-q:v", "5", thumb]);
+          if (!fs.existsSync(thumb) && clip) await run("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", src, "-frames:v", "1", "-vf", "scale=240:-2", "-q:v", "5", thumb]);
+        }
+        return sendFile(req, res, thumb);
+      }
+      if (p.startsWith("/still/")) return sendFile(req, res, path.join(STUDIO, ".tmp/stills", path.basename(p)));
+      if (p === "/api/footage" && req.method === "POST") {
+        if (adding) throw new Error("a clip is already being added; wait for it");
+        const b = await readBody(req) as AddRequest;
+        adding = true;
+        send({ type: "footage", phase: "start", name: b.name });
+        addFromLink(film, b, (line) => send({ type: "footage", phase: "log", line }))
+          .then((r) => send({ type: "footage", phase: "done", ...r }))
+          .catch((e) => send({ type: "footage", phase: "error", message: (e as Error).message }))
+          .finally(() => { adding = false; });
+        return json({ ok: true });
+      }
+      if (p === "/api/check" && req.method === "POST") {
+        if (!lastOutput) throw new Error("render something first");
+        void runChecks(lastOutput.file, []);
+        return json({ ok: true });
+      }
       res.writeHead(404).end("not found");
     } catch (e) {
       json({ error: (e as Error).message }, 400);

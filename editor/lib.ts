@@ -14,6 +14,7 @@ export type Part = { n: number; title: string; frames: number; filmStart: number
 export type State = {
   film: { name: string; title: string; fps: number; width: number; height: number; outName: string };
   totalFrames: number; parts: Part[]; library: { clips: string[]; images: string[] }; spent: number; rendering: boolean;
+  lastOutput: { url: string; file: string; part: number | null } | null;
 };
 export type Op = Record<string, unknown> & { op: string };
 

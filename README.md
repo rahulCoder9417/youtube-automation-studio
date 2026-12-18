@@ -15,6 +15,8 @@ bin/studio render <film> [--part N]    # only render what changed
 bin/studio sound <film>                # only mix the sound (no render, $0)
 bin/studio where <film> 3:20           # which part and shot is at that film time
 bin/studio prove <film> --part N       # check that joined pieces match a direct render, frame by frame
+bin/studio check <film> <file.mp4>     # pace and colour, loudness, decode errors (also run after "film")
+bin/studio description <film>          # the YouTube description, after a whole-film join
 bin/studio spent                       # what the cloud has cost so far (estimate)
 bin/studio stop                        # stop any studio machines still running in the cloud
 ```
@@ -31,6 +33,9 @@ A film is a small file in `films/` that points at the film's own folder (shot li
 - **Every change is written into the film's shot list** (`parts/partN.ts`), touching only the changed value, so Claude and the editor edit the same files. A change made in the file outside the editor shows up in the page within seconds.
 - **Undo/redo** (Ctrl+Z, Ctrl+Shift+Z) put the file back exactly.
 - **Render changes** renders only the shots marked as changed (for this part or the whole film), shows the cost, then "Watch the real render" plays the real file.
+- **Checks** run by themselves after every render and open in the Checks tab: pace and colour (the film's `film_check.py`: about 3–4 s per picture, at most ~20% black-and-white), loudness (-14 LUFS, peak -1 dBFS or lower), decode errors, and the middle and last frame of every shot that was rendered.
+- **Footage tab:** every clip and picture with its licence (read from the film's `ASSETS*.md` files) and how often it is used; files with no licence line are listed in red. "use as a" puts one into the selected shot.
+- **Add a clip from a link** (archive.org item page, Wikimedia Commons file page, or a direct .mp4/.webm link): the film's own VPS helper cuts just that piece (the full film is never downloaded to the laptop), the laptop gives it the film's look (`clip_lib.sh`), and the licence line is written into the film's ASSETS file at once. YouTube links are not supported yet.
 - The page is served to this laptop only: it refuses other web addresses, writes from other pages, and any file in the film folder that is not media.
 
 ## How it works

@@ -18,6 +18,8 @@ const HELP = `studio: change a film and get it back in minutes, rendering only w
   studio plan <film> [--part N]         list the pieces: what is stored, what would render
   studio where <film> <time>            which part and shot is at a film time, e.g. 3:20
   studio edit <film> [--port P]         open the editor page
+  studio check <film> <file.mp4>        pace and colour, loudness, decode errors (also run after "studio film")
+  studio description <film> [--name N]  the YouTube description from the chapters and sources (after a whole-film join)
   studio spent                          what the studio has spent on Modal (estimate)
 `;
 
@@ -75,6 +77,10 @@ const main = async () => {
     log(`\n${r.rendered} pieces rendered, ${r.reused} reused, ${r.fetched} downloaded (${r.fetchedMb} MB); sound remixed: ${r.soundParts.length ? `part ${r.soundParts.join(", ")}` : "none"}`);
     log(`film: ${r.frames} frames${r.file ? ` -> ${r.file}` : ""}; ${r.note}`);
     log(`time ${r.total.toFixed(0)} s; Modal about ${money(r.cost)}`);
+    if (r.file && !flag("--no-check")) {
+      const { checkFile, printChecks } = await import("./checks.ts");
+      log(`\nchecks:\n${printChecks(await checkFile(film, r.file))}`);
+    }
     return;
   }
   if (cmd === "prove") {   // studio prove <film> --part N --from A --to B: are the joins frame-exact?
@@ -83,6 +89,24 @@ const main = async () => {
     const joined = arg("--file") ?? `${film.outDir}/${film.outName}-part-${n}.mp4`;
     const r = await proveJoins(film, n, Number(arg("--from") ?? 0), Number(arg("--to") ?? 299), joined, log);
     return log(r.min >= 35 ? "JOINS OK: every frame matches the direct render" : "JOINS DIFFER: look at the numbers above");
+  }
+  if (cmd === "check") {
+    const file = process.argv.slice(2).filter((a) => !a.startsWith("--"))[2];
+    if (!file) throw new Error("say which file: studio check <film> <file.mp4>");
+    const { checkFile, printChecks } = await import("./checks.ts");
+    const cs = await checkFile(film, file, log);
+    log(printChecks(cs));
+    return log(cs.every((c) => c.ok) ? "ALL OK" : "SOMETHING TO FIX (see FIX lines)");
+  }
+  if (cmd === "description") {
+    if (!film.checks?.description) throw new Error(`${film.name} has no description script`);
+    const name = arg("--name") ?? film.outName;
+    const { existsSync } = await import("node:fs");
+    if (!existsSync(`${film.outDir}/${name}.chapters.txt`)) throw new Error(`no ${name}.chapters.txt yet: it is written when the whole film is joined (studio film ${film.name})`);
+    const { run } = await import("./checks.ts");
+    const r = await run("python3", [film.at(film.checks.description), name], film.root);
+    if (r.code !== 0) throw new Error(r.err.slice(-800));
+    return log(r.out.trim());
   }
   if (cmd === "edit") {
     const { startEditor } = await import("./editor/server.ts");

@@ -25,6 +25,8 @@ export type FilmConfig = {
   sound: { cwd: string; mix: string[]; out: string };
   checks?: { film?: string; description?: string };
   licences?: string[];
+  /** adding footage from a link: commands run in the film's folder; {link} {name} {start} {seconds} {out} {raw} {look} are filled in */
+  footage?: { up: string[]; fetch: string[]; raw: string; cut: string[]; clips: string; licenceFile: string };
   heavyLock?: string;
 };
 

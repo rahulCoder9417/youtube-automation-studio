@@ -62,5 +62,32 @@
     "ASSETS.md",
     "ASSETS.part-{n}.md"
   ],
-  "heavyLock": "../.tmp/heavy.lock"
+  "heavyLock": "../.tmp/heavy.lock",
+  "footage": {
+    "up": [
+      "bash",
+      "tools/video/scripts/vps_up.sh"
+    ],
+    "fetch": [
+      "bash",
+      "tools/video/scripts/fetch_film.sh",
+      "{link}",
+      "{name}",
+      "{start}",
+      "{seconds}"
+    ],
+    "raw": "f-{name}",
+    "cut": [
+      "bash",
+      "-c",
+      "set -euo pipefail; source tools/video/scripts/clip_lib.sh; cut \"$1\" \"$2\" 0 \"$3\" 1 \"$4\"",
+      "cut",
+      "{out}",
+      "{raw}",
+      "{seconds}",
+      "{look}"
+    ],
+    "clips": "assets/clips",
+    "licenceFile": "ASSETS.part-{n}.md"
+  }
 }

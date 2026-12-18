@@ -10,6 +10,7 @@ import { Fonts } from "../remotion/Piece";
 import { type History, record, redo, startHistory, undo } from "./history";
 import { type Op, type Part, type State, type TlShot, api, clock, cost, parseClock } from "./lib";
 import { ShotPanel } from "./ShotPanel";
+import { Footage } from "./Footage";
 import { Timeline } from "./Timeline";
 
 /** The part without the film's grade, grain and flicker: lighter for a weak laptop. */
@@ -40,6 +41,10 @@ const App: React.FC = () => {
   const [lastRender, setLastRender] = useState<{ url: string; part: number | null } | null>(null);
   const [scope, setScope] = useState<"part" | "film">("part");
   const [timeBox, setTimeBox] = useState("");
+  const [tab, setTab] = useState<"shot" | "footage" | "checks">("shot");
+  const [libVersion, setLibVersion] = useState(0);
+  type CheckRes = { name: string; ok: boolean; text: string };
+  const [checks, setChecks] = useState<{ file: string; running: boolean; line: string; results?: CheckRes[]; stills?: { key: string; label: string; mid: string; end: string }[] } | null>(null);
   const player = useRef<PlayerRef>(null), audio = useRef<HTMLAudioElement>(null), video = useRef<HTMLVideoElement>(null), logBox = useRef<HTMLDivElement>(null);
   useEffect(() => { logBox.current?.scrollTo(0, logBox.current.scrollHeight); }, [log]);
   const pendingSeek = useRef<number | null>(null);
@@ -49,6 +54,7 @@ const App: React.FC = () => {
   const load = useCallback(async () => {
     const s = await api<State>("/api/state");
     setSt(s);
+    if (s.lastOutput) setLastRender((x) => x ?? { url: s.lastOutput!.url, part: s.lastOutput!.part });
     setHist((h) => h ?? startHistory(Object.fromEntries(s.parts.map((p) => [p.n, p.text]))));
     return s;
   }, []);
@@ -90,6 +96,20 @@ const App: React.FC = () => {
       }
       if (e.type === "sound") setSt((s) => s && ({ ...s, parts: s.parts.map((p) => (p.n === e.part ? { ...p, sound: e.url } : p)) }));
       if (e.type === "stored") load();
+      if (e.type === "footage") {
+        if (e.phase === "log") say(`  ${e.line}`);
+        if (e.phase === "error") say(`! adding the clip failed: ${e.message}`);
+        if (e.phase === "done") { say(`added ${e.clip} (licence in ${e.licenceFile})`); setLibVersion((v) => v + 1); load(); }
+      }
+      if (e.type === "checks") {
+        if (e.phase === "start") { setChecks({ file: e.file, running: true, line: "starting..." }); setTab("checks"); }
+        if (e.phase === "log") setChecks((c) => c && { ...c, line: e.line });
+        if (e.phase === "error") { setChecks((c) => c && { ...c, running: false, line: e.message }); say(`! checks: ${e.message}`); }
+        if (e.phase === "done") {
+          setChecks({ file: e.file, running: false, line: "", results: e.results, stills: e.stills });
+          say(`checks of ${e.file}: ${e.results.map((c: CheckRes) => `${c.name} ${c.ok ? "OK" : "FIX"}`).join(", ")}`);
+        }
+      }
       if (e.type === "error") say(`! ${e.message}`);
       if (e.type === "render") {
         if (e.phase === "start") { setBusy("rendering"); say(`--- render ${e.parts ? `part ${e.parts.join(", ")}` : "whole film"}`); }
@@ -226,12 +246,31 @@ const App: React.FC = () => {
             <span className="dim">{real ? "real rendered file" : "live preview (half size)"}</span>
           </div>
         </div>
-        {shot && selPart ? <ShotPanel part={selPart} shot={shot} fps={fps} designs={Object.keys(SHOTS)} library={st.library}
+        <div className="side">
+          <div className="tabs">
+            {(["shot", "footage", "checks"] as const).map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+              {t === "shot" ? "Shot" : t === "footage" ? "Footage" : `Checks${checks?.running ? " (running)" : checks?.results ? (checks.results.every((c) => c.ok) ? " (OK)" : " (FIX)") : ""}`}</button>)}
+          </div>
+          {tab === "shot" ? (shot && selPart ? <ShotPanel part={selPart} shot={shot} fps={fps} designs={Object.keys(SHOTS)} library={st.library}
           playFrame={frame - selPart.filmStart} edit={edit} music={music} onSelectMusic={setMusic} />
           : <div className="panel"><h2>Click a shot on the timeline</h2><p className="dim">Change its words, its cut, its picture, its sounds or the music under it.
             Every change is saved into the film's shot list (<code>{`parts/part${part.n}.ts`}</code>) at once, so Claude and the editor change the same files.
             "Render changes" makes only the shots that changed.</p>
-            <p className="dim">Keys: space play/pause, ←/→ one frame (shift: one second), Ctrl+Z undo, Ctrl+Shift+Z redo.</p></div>}
+            <p className="dim">Keys: space play/pause, ←/→ one frame (shift: one second), Ctrl+Z undo, Ctrl+Shift+Z redo.</p></div>) : null}
+          {tab === "footage" ? <div className="panel"><Footage shot={shot} part={selPart?.n ?? part.n} parts={st.parts.map((p) => p.n)} log={say} version={libVersion}
+            use={(kind, slot, file) => { if (!shot || !selPart) return; const i = Number(shot.key.slice(shot.scene.length + 1)) - 1;
+              edit(selPart.n, [{ op: "media", scene: shot.scene, shot: i, kind, slots: { ...shot[kind], [slot]: file } }], `${kind} ${slot}`); }} /></div> : null}
+          {tab === "checks" ? <div className="panel">{checks ? <>
+            <h2>Checks of {checks.file}</h2>
+            {checks.running ? <div className="dim">{checks.line}</div> : null}
+            {checks.results?.map((c) => <div className="row" key={c.name} style={{ alignItems: "flex-start" }}><span className={c.ok ? "tag ok" : "tag todo"} style={{ width: 36, textAlign: "center" }}>{c.ok ? "OK" : "FIX"}</span>
+              <b style={{ width: 120, flex: "none" }}>{c.name}</b><span>{c.text}</span></div>)}
+            {checks.stills?.length ? <><h3>Changed shots: middle and last frame</h3>{checks.stills.map((x) => <div key={x.label} className="row">
+              <span style={{ width: 120, flex: "none" }}>{x.key}</span><img src={x.mid} width={192} /><img src={x.end} width={192} /></div>)}</>
+              : checks.results ? <div className="dim" style={{ marginTop: 8 }}>No shot was rendered this time, so there are no new pictures to look at.</div> : null}
+            {!checks.running ? <div style={{ marginTop: 10 }}><button onClick={() => api("/api/check", {}).catch((e) => say(`! ${e.message}`))}>Check again</button></div> : null}
+          </> : <div className="dim">Checks run after every render: pace and colour (film_check.py), loudness (-14 LUFS, peak -1 dBFS or lower), decode errors, and pictures of each changed shot.</div>}</div> : null}
+        </div>
       </div>
       <Timeline parts={st.parts} fps={fps} totalFrames={st.totalFrames} frame={frame} playing={playing} selected={sel} selectedMusic={music} waves={waves}
         onSeek={seek} onSelect={(n, key) => { setSel({ part: n, key }); setMusic(null); }} onSelectMusic={(n, index) => setMusic({ part: n, index })}
