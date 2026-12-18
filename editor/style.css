@@ -1,0 +1,32 @@
+:root { --bg: #15171a; --panel: #1d2024; --line: #2e3238; --text: #e6e2da; --dim: #9a968e; --red: #c83a3a; --accent: #d2a04e; --ok: #5fa86b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: var(--text); background: #262a30; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 600; }
+input[type=number] { width: 70px; }
+.top { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.top h1 { font-size: 15px; margin: 0 10px 0 0; }
+.top .grow { flex: 1; }
+.dim { color: var(--dim); }
+.main { display: flex; gap: 12px; padding: 12px; align-items: flex-start; }
+.preview { flex: none; }
+.stage { width: 960px; height: 540px; background: #000; position: relative; }
+.stage video { width: 960px; height: 540px; display: block; }
+.controls { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+.panel { flex: 1; min-width: 340px; max-height: calc(100vh - 330px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.panel h2 { font-size: 14px; margin: 0 0 6px; }
+.panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); margin: 14px 0 4px; }
+.row { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+.row label { width: 64px; color: var(--dim); flex: none; overflow: hidden; text-overflow: ellipsis; }
+.row input[type=text], .row select { flex: 1; min-width: 0; }
+.tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; background: #2a2f36; }
+.tag.ok { background: #23402a; color: #9fd8a9; }
+.tag.todo { background: #4a3417; color: #f0c27a; }
+.timeline { margin: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); position: relative; }
+.timeline canvas { display: block; width: 100%; cursor: crosshair; }
+.log { margin: 8px 12px 16px; font: 12px/1.45 ui-monospace, monospace; color: var(--dim); white-space: pre-wrap; max-height: 140px; overflow: auto; }
+.err { color: #ff8a80; }
+.banner { margin: 8px 12px 0; padding: 6px 10px; border-radius: 4px; background: #3a2a1a; color: #f0c27a; }

@@ -9,6 +9,7 @@ This is a work in progress. The build plan is in [PLAN.md](PLAN.md).
 ## Commands
 
 ```bash
+bin/studio edit <film>                 # open the editor at http://localhost:4321
 bin/studio film <film> [--part N]      # render what changed (cloud), mix the sound, join on the laptop
 bin/studio render <film> [--part N]    # only render what changed
 bin/studio sound <film>                # only mix the sound (no render, $0)
@@ -19,6 +20,18 @@ bin/studio stop                        # stop any studio machines still running 
 ```
 
 A film is a small file in `films/` that points at the film's own folder (shot lists, design code, voice, media).
+
+## The editor
+
+`bin/studio edit jestermaxxing`, then open http://localhost:4321.
+
+- **Preview:** the film's own shot designs drawn live at half size, with each part's mixed sound. "film look" turns grain and grade on or off (off is lighter on a weak laptop).
+- **Timeline:** the whole film: parts, shots (with a picture once the piece is on the laptop), the voice and its words, music and sound effects. Wheel to zoom, shift + wheel to scroll, click to jump, or type a time like `3:20` in the box.
+- **A shot:** click it to change its design, words on screen, cut point, picture or clip, sound effects, the music level under it and the scene's pause; split, merge or delete it. Drag a shot's left edge to move its cut: it snaps 0.1 s before a word (hold Alt to place it freely).
+- **Every change is written into the film's shot list** (`parts/partN.ts`), touching only the changed value, so Claude and the editor edit the same files. A change made in the file outside the editor shows up in the page within seconds.
+- **Undo/redo** (Ctrl+Z, Ctrl+Shift+Z) put the file back exactly.
+- **Render changes** renders only the shots marked as changed (for this part or the whole film), shows the cost, then "Watch the real render" plays the real file.
+- The page is served to this laptop only: it refuses other web addresses, writes from other pages, and any file in the film folder that is not media.
 
 ## How it works
 
@@ -36,7 +49,8 @@ A film is a small file in `films/` that points at the film's own folder (shot li
 | One on-screen word | 1 | 50 s | about $0.001 |
 | Move one cut by 3 frames | 2 | 43 s | about $0.001 |
 | Music 4 dB quieter | 0 | 11 s | $0 |
-| Undo any of these | 0 | 8 s (the file is byte-identical to before) | $0 |
+| Undo any of these | 0 | 6–8 s (the file is byte-identical to before) | $0 |
+| One word, changed and rendered from the editor | 1 | 53 s | about $0.001 |
 
 Joins are frame-exact: a direct render of 300 frames across 6 cuts matches the joined pieces at every frame (full-size PSNR 41.5 dB or more, which is encoder noise only).
 
